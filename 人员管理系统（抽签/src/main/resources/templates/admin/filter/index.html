@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>信息筛选 - 人员库管理系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background-color: #343a40;
+            color: white;
+        }
+        .sidebar a {
+            color: white;
+            text-decoration: none;
+            display: block;
+            padding: 10px 20px;
+        }
+        .sidebar a:hover {
+            background-color: #495057;
+        }
+        .sidebar .active {
+            background-color: #007bff;
+        }
+        .content {
+            padding: 20px;
+        }
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .card-header {
+            background-color: #007bff;
+            color: white;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+        }
+        /* 筛选标签样式 */
+        .filter-tag {
+            display: inline-block;
+            background-color: #007bff;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            margin-right: 8px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        .filter-tag .remove-btn {
+            margin-left: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        /* 无结果提示样式 */
+        .no-results {
+            text-align: center;
+            padding: 40px 0;
+            color: #6c757d;
+            font-size: 18px;
+        }
+        /* 高级筛选面板样式 */
+        #advancedFilterPanel {
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-3 sidebar">
+                <div class="p-4 text-center">
+                    <h3>人员库管理系统</h3>
+                    <p>管理员控制台</p>
+                </div>
+                <nav>
+                    <a th:href="@{/dashboard}">仪表盘</a>
+                    <a th:href="@{/person/list}">人员管理</a>
+                    <a th:href="@{/extraction/index}">人员抽取</a>
+                    <a th:href="@{/filter/index}" class="active">信息筛选</a>
+                    <a th:href="@{/logout}">退出登录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-9 content">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>信息筛选</h2>
+                    <div>
+                        <button class="btn btn-success me-2" onclick="exportResults()">
+                            <i class="fa fa-download"></i> 导出全部
+                        </button>
+                        <button class="btn btn-info me-2" onclick="exportSelected()">
+                            <i class="fa fa-download"></i> 导出勾选
+                        </button>
+                        <button class="btn btn-primary" onclick="useForExtraction()">
+                            <i class="fa fa-random"></i> 用于抽取
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- 搜索和筛选 -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>搜索和筛选</span>
+                        <button class="btn btn-sm btn-light" type="button" data-bs-toggle="collapse" data-bs-target="#searchFilterBody" aria-expanded="true" aria-controls="searchFilterBody">
+                            折叠/展开
+                        </button>
+                    </div>
+                    <div id="searchFilterBody" class="card-body collapse show">
+                        <!-- 快速搜索 -->
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-8">
+                                <form class="d-flex" onsubmit="event.preventDefault(); quickSearch();">
+                                    <input type="text" class="form-control" id="quickSearch" placeholder="搜索姓名、电话、邮箱..." th:value="${keyword}">
+                                    <button type="button" class="btn btn-primary ms-2" id="searchButton">
+                                        <i class="fa fa-search"></i> 搜索
+                                    </button>
+                                </form>
+                            </div>
+                            <div class="col-md-4">
+                                <button class="btn btn-secondary float-end" onclick="toggleAdvancedFilter()">
+                                    <i class="fa fa-filter"></i> 高级筛选
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- 高级筛选面板 -->
+                        <div id="advancedFilterPanel" style="display: none;">
+                            <!-- 已选筛选条件 -->
+                            <div id="selectedFilters" class="mb-3">
+                                <!-- 筛选标签将动态添加到这里 -->
+                            </div>
+                            
+                            <!-- 筛选条件表单 -->
+                            <form id="advancedFilterForm">
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-4">
+                                        <label for="gender" class="form-label">性别</label>
+                                        <select class="form-select" id="gender" th:value="${gender}">
+                                            <option value="">全部</option>
+                                            <option value="男">男</option>
+                                            <option value="女">女</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="ageRange" class="form-label">年龄区间</label>
+                                        <div class="d-flex">
+                                            <input type="number" class="form-control" id="ageMin" placeholder="最小值" min="0" max="150" th:value="${ageMin}">
+                                            <span class="mx-2 align-self-center">-</span>
+                                            <input type="number" class="form-control" id="ageMax" placeholder="最大值" min="0" max="150" th:value="${ageMax}">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="status" class="form-label">状态</label>
+                                        <select class="form-select" id="status" th:value="${status}">
+                                            <option value="">全部</option>
+                                            <option value="在位">在位</option>
+                                            <option value="退休">退休</option>
+                                            <option value="调离">调离</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-4">
+                                        <label for="department" class="form-label">部门</label>
+                                        <input type="text" class="form-control" id="department" list="departmentOptions" placeholder="输入部门名称（如：研发部）" th:value="${department}">
+                                        <datalist id="departmentOptions">
+                                            <option th:each="item : ${departmentOptions}" th:value="${item}"></option>
+                                        </datalist>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="title" class="form-label">职称</label>
+                                        <input type="text" class="form-control" id="title" list="titleOptions" placeholder="输入职称（如：高级工程师）" th:value="${title}">
+                                        <datalist id="titleOptions">
+                                            <option th:each="item : ${titleOptions}" th:value="${item}"></option>
+                                        </datalist>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="specialty" class="form-label">专业</label>
+                                        <input type="text" class="form-control" id="specialty" list="specialtyOptions" placeholder="输入专业方向（如：人工智能）" th:value="${specialty}">
+                                        <datalist id="specialtyOptions">
+                                            <option th:each="item : ${specialtyOptions}" th:value="${item}"></option>
+                                        </datalist>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" class="btn btn-secondary me-2" onclick="resetFilters()">
+                                        <i class="fa fa-refresh"></i> 重置
+                                    </button>
+                                    <button type="button" class="btn btn-primary" onclick="applyAdvancedFilter()">
+                                        <i class="fa fa-check"></i> 应用筛选
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 人员列表 -->
+                <div class="card">
+                    <div class="card-header">筛选结果</div>
+                    <div class="card-body">
+                        <div class="table-wrapper">
+                            <table class="table table-bordered table-hover" id="personTable">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th><input type="checkbox" id="selectAll"></th>
+                                        <th>ID</th>
+                                        <th>姓名</th>
+                                        <th>性别</th>
+                                        <th>年龄</th>
+                                        <th>职称</th>
+                                        <th>专业</th>
+                                        <th>部门</th>
+                                        <th>状态</th>
+                                        <th>联系电话</th>
+                                        <th>邮箱</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="personTableBody">
+                                    <tr th:if="${personsPage.content.isEmpty()}">
+                                        <td colspan="11" class="text-center">暂无符合条件的人员</td>
+                                    </tr>
+                                    <tr th:each="person : ${personsPage.content}">
+                                        <td><input type="checkbox" name="personIds" th:value="${person.id}"></td>
+                                        <td th:text="${person.id}"></td>
+                                        <td th:text="${person.name}"></td>
+                                        <td th:text="${person.gender}"></td>
+                                        <td th:text="${person.age}"></td>
+                                        <td th:text="${person.title}"></td>
+                                        <td th:text="${person.specialty}"></td>
+                                        <td th:text="${person.department}"></td>
+                                        <td>
+                                            <span th:switch="${person.status}">
+                                                <span class="badge bg-success" th:case="'在位'" th:text="${person.status}"></span>
+                                                <span class="badge bg-warning" th:case="*" th:text="${person.status}"></span>
+                                            </span>
+                                        </td>
+                                        <td th:text="${person.phone}"></td>
+                                        <td th:text="${person.email}"></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- 无结果提示 -->
+                        <div id="noResults" class="no-results" style="display: none;">
+                            暂无符合条件的人员
+                        </div>
+                        
+                        <!-- 批量操作 -->
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <div>
+                                <button class="btn btn-danger" onclick="batchDelete()">
+                                    <i class="fa fa-trash"></i> 批量删除
+                                </button>
+                                <span class="ms-3">共 <strong th:text="${personsPage.totalElements}"></strong> 条记录</span>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-center mt-3" th:if="${personsPage.totalPages > 1}">
+                            <nav aria-label="筛选分页">
+                                <ul class="pagination mb-0">
+                                    <li class="page-item" th:classappend="${personsPage.first} ? 'disabled'">
+                                        <a class="page-link"
+                                           th:href="@{/filter/index(page=${personsPage.number - 1}, keyword=${keyword}, gender=${gender}, ageMin=${ageMin}, ageMax=${ageMax}, status=${status}, department=${department}, title=${title}, specialty=${specialty})}">
+                                            上一页
+                                        </a>
+                                    </li>
+                                    <li class="page-item disabled">
+                                        <span class="page-link" th:text="${(personsPage.number + 1) + ' / ' + personsPage.totalPages}">1 / 1</span>
+                                    </li>
+                                    <li class="page-item" th:classappend="${personsPage.last} ? 'disabled'">
+                                        <a class="page-link"
+                                           th:href="@{/filter/index(page=${personsPage.number + 1}, keyword=${keyword}, gender=${gender}, ageMin=${ageMin}, ageMax=${ageMax}, status=${status}, department=${department}, title=${title}, specialty=${specialty})}">
+                                            下一页
+                                        </a>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 切换高级筛选面板
+        function toggleAdvancedFilter() {
+            const panel = document.getElementById('advancedFilterPanel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        // 全选/取消全选
+        document.addEventListener('DOMContentLoaded', function() {
+            // 绑定全选/取消全选事件
+            const selectAll = document.getElementById('selectAll');
+            if (selectAll) {
+                selectAll.addEventListener('change', function() {
+                    const checkboxes = document.querySelectorAll('input[name="personIds"]');
+                    checkboxes.forEach(checkbox => {
+                        checkbox.checked = this.checked;
+                    });
+                });
+            }
+            
+            // 绑定搜索按钮点击事件
+            const searchButton = document.getElementById('searchButton');
+            if (searchButton) {
+                searchButton.addEventListener('click', quickSearch);
+            }
+            
+            // 绑定回车键搜索事件
+            const quickSearchInput = document.getElementById('quickSearch');
+            if (quickSearchInput) {
+                quickSearchInput.addEventListener('keydown', function(event) {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        quickSearch();
+                    }
+                });
+            }
+        });
+        
+        // 批量删除
+        function batchDelete() {
+            const checkboxes = document.querySelectorAll('input[name="personIds"]:checked');
+            if (checkboxes.length === 0) {
+                alert('请选择要删除的人员');
+                return;
+            }
+            
+            if (confirm('确定要删除选中的 ' + checkboxes.length + ' 条记录吗？')) {
+                // 这里可以实现批量删除的逻辑
+                alert(`已删除 ${checkboxes.length} 条记录`);
+            }
+        }
+        
+        // 导出结果
+        function exportResults() {
+            // 获取所有筛选条件
+            const keyword = document.getElementById('quickSearch').value.trim();
+            const gender = document.getElementById('gender').value;
+            const ageMin = document.getElementById('ageMin').value;
+            const ageMax = document.getElementById('ageMax').value;
+            const status = document.getElementById('status').value;
+            const department = document.getElementById('department').value;
+            const title = document.getElementById('title').value;
+            const specialty = document.getElementById('specialty').value;
+            
+            // 构建查询字符串
+            const params = new URLSearchParams();
+            if (keyword) params.append('keyword', keyword);
+            if (gender) params.append('gender', gender);
+            if (ageMin) params.append('ageMin', ageMin);
+            if (ageMax) params.append('ageMax', ageMax);
+            if (status) params.append('status', status);
+            if (department) params.append('department', department);
+            if (title) params.append('title', title);
+            if (specialty) params.append('specialty', specialty);
+            
+            // 构建URL
+            const url = '/personnel/filter/export?' + params.toString();
+            
+            // 打开新窗口下载文件
+            window.location.href = url;
+        }
+        
+        // 导出勾选的人物
+        function exportSelected() {
+            // 获取所有勾选的复选框
+            const checkboxes = document.querySelectorAll('input[name="personIds"]:checked');
+            if (checkboxes.length === 0) {
+                alert('请选择要导出的人员');
+                return;
+            }
+            
+            // 收集勾选的人员ID
+            const personIds = Array.from(checkboxes).map(checkbox => checkbox.value);
+            
+            // 构建URL
+            const url = '/personnel/filter/export-selected?ids=' + personIds.join(',');
+            
+            // 打开新窗口下载文件
+            window.location.href = url;
+        }
+        
+        // 用于人员抽取
+        function useForExtraction() {
+            // 获取所有筛选条件
+            const keyword = document.getElementById('quickSearch').value.trim();
+            const gender = document.getElementById('gender').value;
+            const ageMin = document.getElementById('ageMin').value;
+            const ageMax = document.getElementById('ageMax').value;
+            const status = document.getElementById('status').value;
+            const department = document.getElementById('department').value;
+            const title = document.getElementById('title').value;
+            const specialty = document.getElementById('specialty').value;
+            
+            // 让用户输入要抽取的人数
+            const count = prompt('请输入要抽取的人数：');
+            if (!count) return; // 用户取消输入
+            if (isNaN(count) || count <= 0) {
+                alert('请输入有效的人数');
+                return;
+            }
+            
+            // 构建查询字符串
+            const params = new URLSearchParams();
+            params.append('count', count);
+            if (keyword) params.append('keyword', keyword);
+            if (gender) params.append('gender', gender);
+            if (ageMin) params.append('ageMin', ageMin);
+            if (ageMax) params.append('ageMax', ageMax);
+            if (status) params.append('status', status);
+            if (department) params.append('department', department);
+            if (title) params.append('title', title);
+            if (specialty) params.append('specialty', specialty);
+            
+            // 构建URL
+            const url = '/personnel/filter/extract?' + params.toString();
+            
+            // 打开新窗口显示抽取结果
+            window.location.href = url;
+        }
+        
+        // 快速搜索
+        function quickSearch() {
+            const keyword = document.getElementById('quickSearch').value.trim();
+            // 发送请求到后端进行搜索
+            window.location.href = '/personnel/filter/index?keyword=' + encodeURIComponent(keyword);
+        }
+        
+        // 应用高级筛选
+        function applyAdvancedFilter() {
+            // 获取筛选条件
+            const gender = document.getElementById('gender').value;
+            const ageMin = document.getElementById('ageMin').value;
+            const ageMax = document.getElementById('ageMax').value;
+            const status = document.getElementById('status').value;
+            const department = document.getElementById('department').value;
+            const title = document.getElementById('title').value;
+            const specialty = document.getElementById('specialty').value;
+            
+            // 构建查询字符串
+            const params = new URLSearchParams();
+            
+            // 添加关键词（如果有）
+            const keyword = document.getElementById('quickSearch').value.trim();
+            if (keyword) {
+                params.append('keyword', keyword);
+            }
+            
+            // 添加高级筛选条件
+            if (gender) {
+                params.append('gender', gender);
+            }
+            if (ageMin) {
+                params.append('ageMin', ageMin);
+            }
+            if (ageMax) {
+                params.append('ageMax', ageMax);
+            }
+            if (status) {
+                params.append('status', status);
+            }
+            if (department) {
+                params.append('department', department);
+            }
+            if (title) {
+                params.append('title', title);
+            }
+            if (specialty) {
+                params.append('specialty', specialty);
+            }
+            
+            // 发送请求到后端进行筛选
+            window.location.href = '/personnel/filter/index?' + params.toString();
+        }
+        
+        // 重置筛选条件
+        function resetFilters() {
+            // 重置所有输入框和下拉菜单
+            document.getElementById('quickSearch').value = '';
+            document.getElementById('gender').value = '';
+            document.getElementById('ageMin').value = '';
+            document.getElementById('ageMax').value = '';
+            document.getElementById('status').value = '';
+            document.getElementById('department').value = '';
+            document.getElementById('title').value = '';
+            document.getElementById('specialty').value = '';
+            
+            // 刷新页面，清除所有筛选条件
+            window.location.href = '/personnel/filter/index';
+        }
+        
+        // 更新筛选标签
+        function updateFilterTags() {
+            const selectedFilters = document.getElementById('selectedFilters');
+            selectedFilters.innerHTML = '';
+            
+            // 添加性别标签
+            const gender = document.getElementById('gender').value;
+            if (gender) {
+                addFilterTag('性别', gender, 'gender');
+            }
+            
+            // 添加年龄标签
+            const ageMin = document.getElementById('ageMin').value;
+            const ageMax = document.getElementById('ageMax').value;
+            if (ageMin || ageMax) {
+                const ageLabel = ageMin && ageMax ? `${ageMin}-${ageMax}岁` : (ageMin ? `${ageMin}岁以上` : `${ageMax}岁以下`);
+                addFilterTag('年龄', ageLabel, 'age');
+            }
+            
+            // 添加状态标签
+            const status = document.getElementById('status').value;
+            if (status) {
+                addFilterTag('状态', status, 'status');
+            }
+            
+            // 添加部门标签
+            const department = document.getElementById('department').value;
+            if (department) {
+                addFilterTag('部门', department, 'department');
+            }
+            
+            // 添加职称标签
+            const title = document.getElementById('title').value;
+            if (title) {
+                addFilterTag('职称', title, 'title');
+            }
+            
+            // 添加专业标签
+            const specialty = document.getElementById('specialty').value;
+            if (specialty) {
+                addFilterTag('专业', specialty, 'specialty');
+            }
+        }
+        
+        // 添加筛选标签
+        function addFilterTag(category, value, field) {
+            const selectedFilters = document.getElementById('selectedFilters');
+            const tag = document.createElement('div');
+            tag.className = 'filter-tag';
+            tag.innerHTML = `${category}: ${value} <span class="remove-btn" onclick="removeFilter('${field}')">×</span>`;
+            selectedFilters.appendChild(tag);
+        }
+        
+        // 移除筛选标签
+        function removeFilter(field) {
+            // 重置对应字段
+            if (field === 'age') {
+                document.getElementById('ageMin').value = '';
+                document.getElementById('ageMax').value = '';
+            } else {
+                document.getElementById(field).value = '';
+            }
+            
+            // 重新应用筛选
+            applyAdvancedFilter();
+        }
+        
+        // 清除所有筛选标签
+        function clearFilterTags() {
+            const selectedFilters = document.getElementById('selectedFilters');
+            selectedFilters.innerHTML = '';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>管理员仪表盘 - 人员库管理系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background-color: #343a40;
+            color: white;
+        }
+        .sidebar a {
+            color: white;
+            text-decoration: none;
+            display: block;
+            padding: 10px 20px;
+        }
+        .sidebar a:hover {
+            background-color: #495057;
+        }
+        .sidebar .active {
+            background-color: #007bff;
+        }
+        .content {
+            padding: 20px;
+        }
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .card-header {
+            background-color: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-3 sidebar">
+                <div class="p-4 text-center">
+                    <h3>人员库管理系统</h3>
+                    <p>管理员控制台</p>
+                </div>
+                <nav>
+                    <a th:href="@{/dashboard}" class="active">仪表盘</a>
+                    <a th:href="@{/person/list}">人员管理</a>
+                    <a th:href="@{/extraction/index}">人员抽取</a>
+                    <a th:href="@{/filter/index}">信息筛选</a>
+                    <a th:href="@{/logout}">退出登录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-9 content">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>欢迎，<span th:text="${user.name}"></span></h2>
+                    <div>
+                        <span class="text-muted">今天是：</span>
+                        <span id="current-date"></span>
+                    </div>
+                </div>
+                
+                <!-- 系统概览卡片 -->
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-header">总人数</div>
+                            <div class="card-body text-center">
+                                <h3 id="total-persons" th:text="${#numbers.formatInteger(totalPersons, 0, 'COMMA')}">0</h3>
+                                <p>已录入人员</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-header">活跃用户</div>
+                            <div class="card-body text-center">
+                                <h3 id="active-users" th:text="${activeUsers}">0</h3>
+                                <p>系统用户</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-header">抽取记录</div>
+                            <div class="card-body text-center">
+                                <h3 id="extraction-records" th:text="${#numbers.formatInteger(extractionRecords, 0, 'COMMA')}">0</h3>
+                                <p>历史抽取</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card">
+                            <div class="card-header">专业类目</div>
+                            <div class="card-body text-center">
+                                <h3 id="active-categories" th:text="${activeCategories}">0</h3>
+                                <p>分类数量</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 快速操作 -->
+                <div class="card">
+                    <div class="card-header">快速操作</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <a th:href="@{/person/add}" class="btn btn-primary btn-block mb-2">添加人员</a>
+                            </div>
+                            <div class="col-md-3">
+                                <a th:href="@{/person/import}" class="btn btn-success btn-block mb-2">批量导入</a>
+                            </div>
+                            <div class="col-md-3">
+                                <a th:href="@{/extraction/index}" class="btn btn-warning btn-block mb-2">人员抽取</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 最近活动 -->
+                <div class="card">
+                    <div class="card-header">最近活动</div>
+                    <div class="card-body">
+                        <ul class="list-group">
+                            <li class="list-group-item">
+                                <strong>张三</strong> 于 2026-03-20 14:30 添加了 5 条人员记录
+                            </li>
+                            <li class="list-group-item">
+                                <strong>李四</strong> 于 2026-03-20 10:15 执行了随机抽取操作
+                            </li>
+                            <li class="list-group-item">
+                                <strong>王五</strong> 于 2026-03-19 16:45 修改了系统配置
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script th:inline="javascript">
+        // 显示当前日期
+        const now = new Date();
+        const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+        document.getElementById('current-date').textContent = now.toLocaleDateString('zh-CN', options);
+        
+        // 仪表盘实时统计通道（轮询）
+        const statsUrl = /*[[@{/dashboard/api/stats}]]*/ '/dashboard/api/stats';
+        const formatter = new Intl.NumberFormat('zh-CN');
+
+        async function refreshDashboardStats() {
+            try {
+                const response = await fetch(statsUrl, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store'
+                });
+                if (!response.ok) return;
+
+                const stats = await response.json();
+                document.getElementById('total-persons').textContent = formatter.format(stats.totalPersons ?? 0);
+                document.getElementById('active-users').textContent = formatter.format(stats.activeUsers ?? 0);
+                document.getElementById('extraction-records').textContent = formatter.format(stats.extractionRecords ?? 0);
+                document.getElementById('active-categories').textContent = formatter.format(stats.activeCategories ?? 0);
+            } catch (error) {
+                // 网络短暂波动时静默重试，避免影响页面使用
+                console.debug('Dashboard stats refresh failed:', error);
+            }
+        }
+
+        setInterval(refreshDashboardStats, 5000);
+    </script>
+</body>
+</html>

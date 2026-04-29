@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>抽取结果 - 人员库管理系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background-color: #343a40;
+            color: white;
+        }
+        .sidebar a {
+            color: white;
+            text-decoration: none;
+            display: block;
+            padding: 10px 20px;
+        }
+        .sidebar a:hover {
+            background-color: #495057;
+        }
+        .sidebar .active {
+            background-color: #007bff;
+        }
+        .content {
+            padding: 20px;
+        }
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .card-header {
+            background-color: #007bff;
+            color: white;
+        }
+        .result-card {
+            background-color: #e3f2fd;
+            border: 2px solid #2196f3;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .result-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #1976d2;
+            margin-bottom: 10px;
+        }
+        .result-count {
+            font-size: 48px;
+            font-weight: bold;
+            color: #0d47a1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-3 sidebar">
+                <div class="p-4 text-center">
+                    <h3>人员库管理系统</h3>
+                    <p>管理员控制台</p>
+                </div>
+                <nav>
+                    <a th:href="@{/dashboard}">仪表盘</a>
+                    <a th:href="@{/person/list}">人员管理</a>
+                    <a th:href="@{/extraction/index}">人员抽取</a>
+                    <a th:href="@{/filter/index}">信息筛选</a>
+                    <a th:href="@{/logout}">退出登录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-9 content">
+                <h2>抽取结果</h2>
+                
+                <!-- 抽取结果统计 -->
+                <div class="result-card">
+                    <div class="result-title" th:text="${extractionType}"></div>
+                    <div class="result-count" th:text="${extractedPersons.size()}"></div>
+                    <div>人</div>
+                </div>
+                
+                <!-- 抽取结果列表 -->
+                <div class="card">
+                    <div class="card-header">抽取人员列表</div>
+                    <div class="card-body">
+                        <div class="table-wrapper">
+                            <table class="table table-bordered table-hover">
+                                <thead class="table-dark">
+                                    <tr>
+                                        <th>序号</th>
+                                        <th>姓名</th>
+                                        <th>性别</th>
+                                        <th>年龄</th>
+                                        <th>职称</th>
+                                        <th>专业</th>
+                                        <th>部门</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr th:each="person, iterStat : ${extractedPersons}">
+                                        <td th:text="${iterStat.index + 1}"></td>
+                                        <td th:text="${person.name}"></td>
+                                        <td th:text="${person.gender}"></td>
+                                        <td th:text="${person.age}"></td>
+                                        <td th:text="${person.title}"></td>
+                                        <td th:text="${person.specialty}"></td>
+                                        <td th:text="${person.department}"></td>
+                                        <td>
+                                            <span class="badge bg-success" th:if="${person.status eq '在位'}" th:text="${person.status}"></span>
+                                            <span class="badge bg-warning" th:else th:text="${person.status}"></span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- 操作按钮 -->
+                        <div class="d-flex justify-content-between mt-3">
+                            <a th:href="@{/extraction/index}" class="btn btn-primary">返回抽取页面</a>
+                            <div>
+                                <button class="btn btn-success me-2">导出结果</button>
+                                <button class="btn btn-info">保存抽取记录</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

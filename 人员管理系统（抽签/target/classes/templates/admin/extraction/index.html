@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>人员抽取 - 人员库管理系统</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            min-height: 100vh;
+            background-color: #343a40;
+            color: white;
+        }
+        .sidebar a {
+            color: white;
+            text-decoration: none;
+            display: block;
+            padding: 10px 20px;
+        }
+        .sidebar a:hover {
+            background-color: #495057;
+        }
+        .sidebar .active {
+            background-color: #007bff;
+        }
+        .content {
+            padding: 20px;
+        }
+        .card {
+            margin-bottom: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .card-header {
+            background-color: #007bff;
+            color: white;
+        }
+        .extraction-method {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .extraction-method:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        .extraction-method.active {
+            border-color: #007bff;
+            box-shadow: 0 0 0 0.25rem rgba(0, 123, 255, 0.25);
+        }
+        .filter-section {
+            display: none;
+        }
+        .filter-section.show {
+            display: block;
+        }
+        .specified-section {
+            display: none;
+        }
+        .specified-section.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- 侧边栏 -->
+            <div class="col-md-3 sidebar">
+                <div class="p-4 text-center">
+                    <h3>人员库管理系统</h3>
+                    <p>管理员控制台</p>
+                </div>
+                <nav>
+                    <a th:href="@{/dashboard}">仪表盘</a>
+                    <a th:href="@{/person/list}">人员管理</a>
+                    <a th:href="@{/extraction/index}" class="active">人员抽取</a>
+                    <a th:href="@{/filter/index}">信息筛选</a>
+                    <a th:href="@{/logout}">退出登录</a>
+                </nav>
+            </div>
+            
+            <!-- 主内容区 -->
+            <div class="col-md-9 content">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2>人员抽取</h2>
+                </div>
+                
+                <!-- 抽取方式选择 -->
+                <div class="card">
+                    <div class="card-header">选择抽取方式</div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="card extraction-method active" data-method="random">
+                                    <div class="card-body text-center">
+                                        <i class="fa fa-random fa-3x text-primary mb-2"></i>
+                                        <h5>纯随机抽取</h5>
+                                        <p>系统完全随机生成结果</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card extraction-method" data-method="filtered-random">
+                                    <div class="card-body text-center">
+                                        <i class="fa fa-filter fa-3x text-success mb-2"></i>
+                                        <h5>筛选后随机</h5>
+                                        <p>在筛选范围内随机抽取</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card extraction-method" data-method="specified">
+                                    <div class="card-body text-center">
+                                        <i class="fa fa-user-plus fa-3x text-warning mb-2"></i>
+                                        <h5>指定人员抽取</h5>
+                                        <p>指定多位或一位固定抽取</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 抽取配置 -->
+                <div class="card">
+                    <div class="card-header">抽取配置</div>
+                    <div class="card-body">
+                        <form id="extractionForm" th:action="@{/extraction/random}" method="post">
+                            <!-- 抽取数量 -->
+                            <div class="mb-3">
+                                <label for="count" class="form-label">抽取数量</label>
+                                <input type="number" class="form-control" id="count" name="count" min="1" max="100" value="10" required>
+                            </div>
+                            
+                            <!-- 筛选条件（筛选后随机抽取时显示） -->
+                            <div class="filter-section" id="filterSection">
+                                <h5 class="mb-3">筛选条件</h5>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="filterTitle" class="form-label">职称</label>
+                                        <input type="text" class="form-control" id="filterTitle" name="title" placeholder="请输入职称">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="filterStatus" class="form-label">状态</label>
+                                        <select class="form-select" id="filterStatus" name="status">
+                                            <option value="">全部</option>
+                                            <option value="在位">在位</option>
+                                            <option value="退休">退休</option>
+                                            <option value="调离">调离</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="filterCategory" class="form-label">专业类目</label>
+                                        <select class="form-select" id="filterCategory" name="category">
+                                            <option value="">全部</option>
+                                            <option value="1">计算机科学</option>
+                                            <option value="2">电子工程</option>
+                                            <option value="3">机械工程</option>
+                                            <option value="4">医学</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="filterSpecialty" class="form-label">专业方向</label>
+                                        <input type="text" class="form-control" id="filterSpecialty" name="specialty" placeholder="请输入专业方向">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 指定人员（指定人员抽取时显示） -->
+                    <div class="specified-section" id="specifiedSection">
+                        <h5 class="mb-3">指定人员</h5>
+                        <div class="mb-3">
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="useSelectedCount" name="useSelectedCount">
+                                <label class="form-check-label" for="useSelectedCount">
+                                    使用选中人员数量作为抽取数量
+                                </label>
+                            </div>
+                            <!-- 替换为复选框列表 -->
+                            <div id="personCheckboxes" class="person-checkboxes" style="max-height: 200px; overflow-y: auto; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 10px;">
+                                <!-- 复选框将通过JavaScript动态生成 -->
+                            </div>
+                        </div>
+                    </div>
+                            
+                            <!-- 抽取按钮 -->
+                            <div class="d-flex justify-content-between">
+                                <button type="button" class="btn btn-secondary" onclick="resetForm()">重置</button>
+                                <button type="button" id="startExtractionBtn" class="btn btn-primary btn-lg">
+                                    <i class="fa fa-play"></i> 开始抽取
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    
+    <!-- 抽取动画模态框 -->
+    <div class="modal fade" id="extractionAnimationModal" tabindex="-1" aria-labelledby="extractionAnimationModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="extractionAnimationModalLabel">抽取中...</h5>
+                    <button type="button" class="btn-close" aria-label="Close" disabled></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div id="animationContainer" style="height: 300px; display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: bold; color: #007bff;">
+                        <div id="rollingNames"></div>
+                    </div>
+                    <div class="mt-4">
+                        <div class="progress" style="height: 20px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                        <small id="progressText" class="mt-2 d-block">抽取进行中...</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 抽取结果模态框 -->
+    <div class="modal fade" id="extractionResultModal" tabindex="-1" aria-labelledby="extractionResultModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="extractionResultModalLabel">抽取结果</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- 抽取结果统计 -->
+                    <div class="result-card">
+                        <div class="result-title" id="resultExtractionType"></div>
+                        <div class="result-count" id="resultCount"></div>
+                        <div>人</div>
+                    </div>
+                    
+                    <!-- 抽取结果列表 -->
+                    <div class="card">
+                        <div class="card-header">抽取人员列表</div>
+                        <div class="card-body">
+                            <div class="table-wrapper">
+                                <table class="table table-bordered table-hover">
+                                    <thead class="table-dark">
+                                        <tr>
+                                            <th>序号</th>
+                                            <th>姓名</th>
+                                            <th>性别</th>
+                                            <th>年龄</th>
+                                            <th>职称</th>
+                                            <th>专业</th>
+                                            <th>部门</th>
+                                            <th>状态</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="resultTableBody">
+                                        <!-- 结果将通过JavaScript动态添加 -->
+                                    </tbody>
+                                </table>
+                            </div>
+                            
+                            <!-- 操作按钮 -->
+                            <div class="d-flex justify-content-between mt-3">
+                                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">关闭</button>
+                                <div>
+                                    <button class="btn btn-success me-2" id="exportResultBtn">导出结果</button>
+                                    <button class="btn btn-info">保存抽取记录</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script>
+        let currentMethod = 'random';
+        let availableNames = [];
+        let allPersons = [];
+        let extractedPersonsData = []; // 存储当前抽取结果
+
+        // 优化：仅在需要时加载对应数据
+        function loadPersonsNames() {
+            // 仅加载人员姓名用于动画，减少数据传输
+            fetch('/personnel/extraction/api/person-names')
+                .then(response => response.json())
+                .then(data => {
+                    availableNames = data;
+                })
+                .catch(error => {
+                    console.error('加载人员姓名失败:', error);
+                    availableNames = ['暂无人员数据'];
+                });
+        }
+        
+        function loadPersonsForSelect() {
+            // 仅在需要指定人员选择时加载完整数据
+            if (allPersons.length === 0) {
+                fetch('/personnel/extraction/api/persons')
+                    .then(response => response.json())
+                    .then(data => {
+                        allPersons = data;
+                        updatePersonCheckboxes();
+                    })
+                    .catch(error => {
+                        console.error('加载人员数据失败:', error);
+                    });
+            }
+        }
+
+        // 更新人员复选框列表
+        function updatePersonCheckboxes() {
+            const checkboxesContainer = document.getElementById('personCheckboxes');
+            if (!checkboxesContainer) return;
+            
+            // 清空容器
+            checkboxesContainer.innerHTML = '';
+            
+            // 生成复选框
+            allPersons.forEach(person => {
+                const checkboxItem = document.createElement('div');
+                checkboxItem.className = 'form-check mb-2';
+                checkboxItem.innerHTML = `
+                    <input class="form-check-input person-checkbox" type="checkbox" value="${person.id}" id="person_${person.id}">
+                    <label class="form-check-label" for="person_${person.id}">
+                        ${person.name} - ${person.specialty || '未设置专业'}
+                    </label>
+                `;
+                checkboxesContainer.appendChild(checkboxItem);
+            });
+            
+            // 添加复选框点击事件监听
+            const checkboxes = document.querySelectorAll('.person-checkbox');
+            checkboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', updateExtractionCountIfNeeded);
+            });
+        }
+        
+        // 监听复选框变化
+        document.addEventListener('DOMContentLoaded', function() {
+            const useSelectedCountCheckbox = document.getElementById('useSelectedCount');
+            if (useSelectedCountCheckbox) {
+                useSelectedCountCheckbox.addEventListener('change', function() {
+                    updateExtractionCountIfNeeded();
+                });
+            }
+        });
+        
+        // 根据选中人员数量更新抽取数量
+        function updateExtractionCountIfNeeded() {
+            const useSelectedCountCheckbox = document.getElementById('useSelectedCount');
+            const countInput = document.getElementById('count');
+            
+            if (useSelectedCountCheckbox && countInput && useSelectedCountCheckbox.checked) {
+                // 获取所有选中的人员复选框
+                const selectedCheckboxes = document.querySelectorAll('.person-checkbox:checked');
+                const selectedCount = selectedCheckboxes.length;
+                if (selectedCount > 0) {
+                    countInput.value = selectedCount;
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始仅加载人员姓名用于动画，提高页面加载速度
+            loadPersonsNames();
+        });
+        
+        // 抽取方式选择
+        document.querySelectorAll('.extraction-method').forEach(card => {
+            card.addEventListener('click', () => {
+                // 移除所有active类
+                document.querySelectorAll('.extraction-method').forEach(c => c.classList.remove('active'));
+                // 添加active类到当前选中的card
+                card.classList.add('active');
+                
+                // 更新当前抽取方式
+                currentMethod = card.dataset.method;
+                
+                // 更新表单action
+                const form = document.getElementById('extractionForm');
+                if (currentMethod === 'random') {
+                    form.action = '/personnel/extraction/random';
+                } else if (currentMethod === 'filtered-random') {
+                    form.action = '/personnel/extraction/filtered-random';
+                } else {
+                    form.action = '/personnel/extraction/specified';
+                }
+                
+                // 显示/隐藏相应的配置区域
+                const filterSection = document.getElementById('filterSection');
+                const specifiedSection = document.getElementById('specifiedSection');
+                const isFilteredRandom = currentMethod === 'filtered-random';
+                const isSpecified = currentMethod === 'specified';
+                
+                filterSection.classList.toggle('show', isFilteredRandom);
+                specifiedSection.classList.toggle('show', isSpecified);
+                
+                // 优化：仅在选择指定人员抽取时加载完整人员数据
+                if (isSpecified) {
+                    loadPersonsForSelect();
+                }
+            });
+        });
+        
+        // 重置表单
+        function resetForm() {
+            document.getElementById('extractionForm').reset();
+        }
+        
+        // 统一由按钮触发抽取，避免浏览器直接提交到JSON页面
+        const startBtn = document.getElementById('startExtractionBtn');
+        if (startBtn) {
+            startBtn.addEventListener('click', function() {
+                showExtractionAnimation();
+            });
+        }
+        
+        // 显示抽取动画
+        function showExtractionAnimation() {
+            // 显示动画模态框（使用getOrCreateInstance避免重复创建）
+            const modalEl = document.getElementById('extractionAnimationModal');
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+            
+            // 执行动画
+            const rollingNames = document.getElementById('rollingNames');
+            const progressBar = document.querySelector('.progress-bar');
+            const progressText = document.getElementById('progressText');
+            
+            let progress = 0;
+            const duration = 5000; // 5秒
+            const interval = 50; // 每50毫秒更新一次
+            const steps = duration / interval;
+            
+            const animationInterval = setInterval(() => {
+                // 更新滚动名字
+                const randomIndex = Math.floor(Math.random() * availableNames.length);
+                rollingNames.textContent = availableNames[randomIndex];
+                
+                // 更新进度条
+                progress += 100 / steps;
+                progressBar.style.width = progress + '%';
+                progressBar.setAttribute('aria-valuenow', progress);
+                
+                // 更新进度文本
+                const seconds = Math.ceil((duration - (progress / 100) * duration) / 1000);
+                progressText.textContent = `抽取将在 ${seconds} 秒后完成...`;
+                
+                // 动画结束
+                if (progress >= 100) {
+                    clearInterval(animationInterval);
+                    progressBar.classList.remove('progress-bar-animated');
+                    progressText.textContent = '抽取完成！';
+                    
+                    // 延迟提交表单
+                    setTimeout(() => {
+                        submitExtractionForm();
+                    }, 500);
+                }
+            }, interval);
+        }
+        
+        // 提交抽取表单
+        function submitExtractionForm() {
+            const form = document.getElementById('extractionForm');
+            const formData = new FormData(form);
+            
+            // 处理指定人员抽取的情况
+            if (currentMethod === 'specified') {
+                // 移除表单中自动收集的personIds（可能为空）
+                formData.delete('personIds');
+                
+                // 手动收集选中的人员ID
+                const selectedCheckboxes = document.querySelectorAll('.person-checkbox:checked');
+                const selectedPersonIds = Array.from(selectedCheckboxes).map(checkbox => checkbox.value);
+                
+                if (selectedPersonIds.length === 0) {
+                    // 没有选择人员，显示错误
+                    const animationModal = bootstrap.Modal.getInstance(document.getElementById('extractionAnimationModal'));
+                    animationModal.hide();
+                    alert('请至少选择一位人员进行抽取！');
+                    return;
+                }
+                
+                // 添加选中的personIds
+                selectedPersonIds.forEach(personId => {
+                    formData.append('personIds', personId);
+                });
+                
+                // 检查是否使用选中人员数量作为抽取数量
+                const useSelectedCountCheckbox = document.getElementById('useSelectedCount');
+                if (useSelectedCountCheckbox && useSelectedCountCheckbox.checked) {
+                    // 更新抽取数量为选中人员数量
+                    formData.set('count', selectedPersonIds.length);
+                }
+            }
+            
+            // 发送AJAX请求
+            fetch(form.action, {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'Accept': 'application/json'
+                }
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('服务器返回错误：' + response.status);
+                }
+                return response.json();
+            })
+            .then(data => {
+                // 隐藏动画模态框
+                const animationModal = bootstrap.Modal.getInstance(document.getElementById('extractionAnimationModal'));
+                animationModal.hide();
+                
+                // 显示结果模态框
+                displayExtractionResult(data);
+            })
+            .catch(error => {
+                console.error('抽取失败:', error);
+                // 隐藏动画模态框
+                const animationModal = bootstrap.Modal.getInstance(document.getElementById('extractionAnimationModal'));
+                animationModal.hide();
+                alert('抽取失败，请重试！错误信息：' + error.message);
+            });
+        }
+        
+        // 显示抽取结果
+        function displayExtractionResult(data) {
+            // 存储抽取结果数据
+            extractedPersonsData = data.extractedPersons;
+            
+            // 更新结果统计
+            document.getElementById('resultExtractionType').textContent = data.extractionType;
+            document.getElementById('resultCount').textContent = data.extractedPersons.length;
+            
+            // 清空结果表格
+            const tableBody = document.getElementById('resultTableBody');
+            tableBody.innerHTML = '';
+            
+            // 填充结果表格
+            data.extractedPersons.forEach((person, index) => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td>${person.name}</td>
+                    <td>${person.gender}</td>
+                    <td>${person.age}</td>
+                    <td>${person.title}</td>
+                    <td>${person.specialty}</td>
+                    <td>${person.department}</td>
+                    <td>
+                        <span class="badge ${person.status === '在位' ? 'bg-success' : 'bg-warning'}">${person.status}</span>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // 显示结果模态框（使用getOrCreateInstance避免重复创建）
+            const resultModalEl = document.getElementById('extractionResultModal');
+            const resultModal = bootstrap.Modal.getOrCreateInstance(resultModalEl);
+            resultModal.show();
+        }
+        
+        // 添加结果模态框关闭事件监听器，清理backdrop和body状态
+        document.getElementById('extractionResultModal').addEventListener('hidden.bs.modal', function() {
+            // 移除所有backdrop元素
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            backdrops.forEach(backdrop => backdrop.remove());
+            
+            // 移除body上的modal-open类
+            document.body.classList.remove('modal-open');
+            document.body.style.overflow = '';
+            document.body.style.paddingRight = '';
+        });
+        
+        // 导出结果为Excel
+        function exportResults() {
+            if (extractedPersonsData.length === 0) {
+                alert('没有可导出的数据！');
+                return;
+            }
+            
+            // 准备数据，转换为适合Excel导出的格式
+            const excelData = extractedPersonsData.map((person, index) => ({
+                '序号': index + 1,
+                '姓名': person.name,
+                '性别': person.gender,
+                '年龄': person.age,
+                '职称': person.title || '',
+                '专业': person.specialty || '',
+                '部门': person.department || '',
+                '状态': person.status
+            }));
+            
+            // 创建工作簿和工作表
+            const workbook = XLSX.utils.book_new();
+            const worksheet = XLSX.utils.json_to_sheet(excelData, {
+                header: ['序号', '姓名', '性别', '年龄', '职称', '专业', '部门', '状态'],
+                skipHeader: false
+            });
+            
+            // 调整列宽
+            const colWidths = [
+                { wch: 8 },  // 序号
+                { wch: 10 }, // 姓名
+                { wch: 8 },  // 性别
+                { wch: 8 },  // 年龄
+                { wch: 15 }, // 职称
+                { wch: 20 }, // 专业
+                { wch: 15 }, // 部门
+                { wch: 10 }  // 状态
+            ];
+            worksheet['!cols'] = colWidths;
+            
+            // 将工作表添加到工作簿
+            XLSX.utils.book_append_sheet(workbook, worksheet, '抽取结果');
+            
+            // 生成文件名
+            const fileName = `抽取结果_${new Date().toISOString().slice(0, 10)}.xlsx`;
+            
+            // 导出Excel文件
+            XLSX.writeFile(workbook, fileName);
+        }
+        
+        // 为导出按钮添加点击事件监听器
+        document.addEventListener('DOMContentLoaded', function() {
+            const exportBtn = document.getElementById('exportResultBtn');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', exportResults);
+            }
+        });
+    </script>
+</body>
+</html>
